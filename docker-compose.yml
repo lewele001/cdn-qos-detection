@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  probe:
+    build: .
+    container_name: cdn-probe
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config:/app/config
+    environment:
+      - CONFIG_PATH=/app/config/cdn_nodes.yaml
+    networks:
+      - cdn-monitor
+    restart: unless-stopped
+
+  dns:
+    build: .
+    container_name: cdn-dns
+    command: ["/app/dns"]
+    ports:
+      - "53:53/udp"
+    volumes:
+      - ./config:/app/config
+    environment:
+      - CONFIG_PATH=/app/config/cdn_nodes.yaml
+    networks:
+      - cdn-monitor
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: cdn-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deployment/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    networks:
+      - cdn-monitor
+    restart: unless-stopped
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:latest
+    container_name: cdn-victoriametrics
+    ports:
+      - "8428:8428"
+    volumes:
+      - victoria-data:/victoria-metrics-data
+    command:
+      - '--storageDataPath=/victoria-metrics-data'
+      - '--retentionPeriod=12w'
+    networks:
+      - cdn-monitor
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: cdn-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./deployment/grafana/provisioning:/etc/grafana/provisioning
+      - ./deployment/grafana/dashboards:/var/lib/grafana/dashboards
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=
+    networks:
+      - cdn-monitor
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+      - victoriametrics
+
+volumes:
+  prometheus-data:
+  victoria-data:
+  grafana-data:
+
+networks:
+  cdn-monitor:
+    driver: bridge

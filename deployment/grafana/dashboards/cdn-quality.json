@@ -1,0 +1,76 @@
+{
+  "dashboard": {
+    "title": "CDN Quality Monitor",
+    "tags": ["cdn", "monitoring"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "title": "Overall Quality Score",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 8},
+        "targets": [
+          {
+            "expr": "cdn_quality_score",
+            "legendFormat": "{{node}} ({{region}})"
+          }
+        ]
+      },
+      {
+        "title": "HTTP Latency",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "cdn_http_latency_ms",
+            "legendFormat": "{{node}}"
+          }
+        ]
+      },
+      {
+        "title": "Download Bandwidth",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+        "targets": [
+          {
+            "expr": "cdn_download_bandwidth_mbps",
+            "legendFormat": "{{node}}"
+          }
+        ]
+      },
+      {
+        "title": "Availability",
+        "type": "stat",
+        "gridPos": {"x": 0, "y": 16, "w": 8, "h": 6},
+        "targets": [
+          {
+            "expr": "avg(cdn_http_availability)"
+          }
+        ]
+      },
+      {
+        "title": "TCP Latency",
+        "type": "graph",
+        "gridPos": {"x": 8, "y": 16, "w": 8, "h": 6},
+        "targets": [
+          {
+            "expr": "cdn_tcp_latency_ms",
+            "legendFormat": "{{node}}"
+          }
+        ]
+      },
+      {
+        "title": "DNS Latency",
+        "type": "graph",
+        "gridPos": {"x": 16, "y": 16, "w": 8, "h": 6},
+        "targets": [
+          {
+            "expr": "cdn_dns_latency_ms",
+            "legendFormat": "{{node}}"
+          }
+        ]
+      }
+    ],
+    "schemaVersion": 16,
+    "version": 1
+  }
+}

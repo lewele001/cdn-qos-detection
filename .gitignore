@@ -1,0 +1,41 @@
+# Binaries
+probe
+dns
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Dependency directories
+vendor/
+
+# Go workspace file
+go.work
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data directories
+data/
+*.log
+
+# Docker
+*.tar
+
+# Config overrides
+config/local.yaml
+config/*.local.yaml

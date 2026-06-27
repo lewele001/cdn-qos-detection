@@ -1,0 +1,278 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cdn-monitor
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cdn-nodes-config
+  namespace: cdn-monitor
+data:
+  cdn_nodes.yaml: |
+    cdn_providers:
+      - name: cloudflare
+        nodes:
+          - name: cf-global-1
+            endpoint: https://cloudflare.com
+            ip: 1.1.1.1
+            region: global
+            test_file_url: https://speed.cloudflare.com/__down?bytes=1000000
+            dns_servers: ["1.1.1.1"]
+            weight: 100
+            enabled: true
+
+    probe_config:
+      interval_seconds: 30
+      timeout_seconds: 10
+      test_file_size_mb: 1.0
+      concurrent_probes: 10
+      http_check_enabled: true
+      tcp_check_enabled: true
+      download_test_enabled: true
+      dns_check_enabled: true
+
+    dns_config:
+      listen_addr: ":53"
+      domain: "cdn.example.com"
+      default_ttl: 60
+      geoip_db_path: ""
+      min_quality_score: 50.0
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cdn-monitor-secrets
+  namespace: cdn-monitor
+type: Opaque
+stringData:
+  api-username: admin
+  api-password: changeme_strong_password_here
+  grafana-password: changeme_strong_password_here
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cdn-probe
+  namespace: cdn-monitor
+  labels:
+    app: cdn-probe
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cdn-probe
+  template:
+    metadata:
+      labels:
+        app: cdn-probe
+    spec:
+      containers:
+      - name: probe
+        image: cdn-monitor/probe:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        env:
+        - name: CONFIG_PATH
+          value: /app/config/cdn_nodes.yaml
+        - name: LOG_LEVEL
+          value: INFO
+        - name: LOG_FORMAT
+          value: json
+        - name: API_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: cdn-monitor-secrets
+              key: api-username
+        - name: API_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cdn-monitor-secrets
+              key: api-password
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 500m
+            memory: 256Mi
+          limits:
+            cpu: 2000m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+      volumes:
+      - name: config
+        configMap:
+          name: cdn-nodes-config
+      securityContext:
+        fsGroup: 65534
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cdn-probe
+  namespace: cdn-monitor
+  labels:
+    app: cdn-probe
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: cdn-probe
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cdn-dns
+  namespace: cdn-monitor
+  labels:
+    app: cdn-dns
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: cdn-dns
+  template:
+    metadata:
+      labels:
+        app: cdn-dns
+    spec:
+      containers:
+      - name: dns
+        image: cdn-monitor/dns:1.0.0
+        imagePullPolicy: IfNotPresent
+        command: ["/app/dns"]
+        ports:
+        - containerPort: 53
+          name: dns-udp
+          protocol: UDP
+        env:
+        - name: CONFIG_PATH
+          value: /app/config/cdn_nodes.yaml
+        - name: LOG_LEVEL
+          value: INFO
+        - name: LOG_FORMAT
+          value: json
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 250m
+            memory: 128Mi
+          limits:
+            cpu: 1000m
+            memory: 256Mi
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            add:
+            - NET_BIND_SERVICE
+            drop:
+            - ALL
+      volumes:
+      - name: config
+        configMap:
+          name: cdn-nodes-config
+      securityContext:
+        fsGroup: 65534
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cdn-dns
+  namespace: cdn-monitor
+  labels:
+    app: cdn-dns
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 53
+    targetPort: 53
+    protocol: UDP
+    name: dns-udp
+  selector:
+    app: cdn-dns
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cdn-probe-pdb
+  namespace: cdn-monitor
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: cdn-probe
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cdn-dns-pdb
+  namespace: cdn-monitor
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: cdn-dns
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: cdn-probe-hpa
+  namespace: cdn-monitor
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: cdn-probe
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

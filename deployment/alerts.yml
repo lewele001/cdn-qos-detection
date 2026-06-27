@@ -1,0 +1,130 @@
+groups:
+  - name: cdn_node_alerts
+    interval: 30s
+    rules:
+      # CDN Node Down
+      - alert: CDNNodeDown
+        expr: cdn_http_availability == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: cdn
+        annotations:
+          summary: "CDN node {{ $labels.node }} is down"
+          description: "CDN node {{ $labels.node }} in region {{ $labels.region }} has been unavailable for more than 5 minutes."
+
+      # High HTTP Latency
+      - alert: CDNHighLatency
+        expr: cdn_http_latency_ms > 500
+        for: 10m
+        labels:
+          severity: warning
+          component: cdn
+        annotations:
+          summary: "High latency on CDN node {{ $labels.node }}"
+          description: "CDN node {{ $labels.node }} has HTTP latency > 500ms (current: {{ $value }}ms)"
+
+      # Low Quality Score
+      - alert: CDNLowQualityScore
+        expr: cdn_quality_score < 50
+        for: 10m
+        labels:
+          severity: warning
+          component: cdn
+        annotations:
+          summary: "Low quality score for CDN node {{ $labels.node }}"
+          description: "CDN node {{ $labels.node }} has quality score < 50 (current: {{ $value }})"
+
+      # Very Low Bandwidth
+      - alert: CDNLowBandwidth
+        expr: cdn_download_bandwidth_mbps < 10
+        for: 15m
+        labels:
+          severity: warning
+          component: cdn
+        annotations:
+          summary: "Low bandwidth on CDN node {{ $labels.node }}"
+          description: "CDN node {{ $labels.node }} has bandwidth < 10Mbps (current: {{ $value }}Mbps)"
+
+      # No CDN Nodes Available
+      - alert: NoCDNNodesAvailable
+        expr: sum(cdn_http_availability) == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: cdn
+        annotations:
+          summary: "No CDN nodes available"
+          description: "All CDN nodes are unavailable. Traffic routing is failing."
+
+  - name: probe_service_alerts
+    interval: 30s
+    rules:
+      # Probe Service Down
+      - alert: ProbeServiceDown
+        expr: up{job="cdn-probe"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: probe
+        annotations:
+          summary: "CDN Probe service is down"
+          description: "The CDN probe service has been down for more than 2 minutes."
+
+      # High Probe Error Rate
+      - alert: HighProbeErrorRate
+        expr: rate(cdn_probe_errors_total[5m]) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          component: probe
+        annotations:
+          summary: "High probe error rate"
+          description: "Probe error rate is {{ $value | humanize }} errors/sec"
+
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # Prometheus Down
+      - alert: PrometheusDown
+        expr: up{job="prometheus"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: monitoring
+        annotations:
+          summary: "Prometheus is down"
+          description: "Prometheus monitoring system is not reachable."
+
+      # VictoriaMetrics Down
+      - alert: VictoriaMetricsDown
+        expr: up{job="victoriametrics"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: monitoring
+        annotations:
+          summary: "VictoriaMetrics is down"
+          description: "VictoriaMetrics storage is not reachable."
+
+      # High Memory Usage
+      - alert: HighMemoryUsage
+        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High memory usage on {{ $labels.container_label_com_docker_compose_service }}"
+          description: "Memory usage is above 90%"
+
+      # High CPU Usage
+      - alert: HighCPUUsage
+        expr: rate(container_cpu_usage_seconds_total[5m]) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High CPU usage on {{ $labels.container_label_com_docker_compose_service }}"
+          description: "CPU usage is above 90%"

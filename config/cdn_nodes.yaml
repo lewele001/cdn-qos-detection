@@ -1,0 +1,77 @@
+cdn_providers:
+  - name: cloudflare
+    nodes:
+      - name: cf-global-1
+        endpoint: https://cloudflare.com
+        ip: 1.1.1.1
+        region: global
+        test_file_url: https://speed.cloudflare.com/__down?bytes=1000000
+        dns_servers:
+          - 1.1.1.1
+          - 1.0.0.1
+        weight: 100
+        enabled: true
+
+      - name: cf-apac-1
+        endpoint: https://cloudflare.com
+        ip: 104.16.132.229
+        region: apac
+        test_file_url: https://speed.cloudflare.com/__down?bytes=1000000
+        dns_servers:
+          - 1.1.1.1
+        weight: 90
+        enabled: true
+
+  - name: akamai
+    nodes:
+      - name: akamai-us-1
+        endpoint: https://www.akamai.com
+        ip: 23.1.2.3
+        region: us-east
+        test_file_url: https://www.akamai.com/
+        dns_servers:
+          - 8.8.8.8
+        weight: 95
+        enabled: true
+
+  - name: aliyun
+    nodes:
+      - name: aliyun-cn-1
+        endpoint: https://www.aliyun.com
+        ip: 47.246.20.156
+        region: cn-hangzhou
+        test_file_url: https://www.aliyun.com/
+        dns_servers:
+          - 223.5.5.5
+          - 223.6.6.6
+        weight: 85
+        enabled: true
+
+  - name: tencent
+    nodes:
+      - name: tencent-cn-1
+        endpoint: https://cloud.tencent.com
+        ip: 43.138.106.181
+        region: cn-guangzhou
+        test_file_url: https://cloud.tencent.com/
+        dns_servers:
+          - 119.29.29.29
+        weight: 80
+        enabled: true
+
+probe_config:
+  interval_seconds: 30
+  timeout_seconds: 10
+  test_file_size_mb: 1.0
+  concurrent_probes: 10
+  http_check_enabled: true
+  tcp_check_enabled: true
+  download_test_enabled: true
+  dns_check_enabled: true
+
+dns_config:
+  listen_addr: ":53"
+  domain: "cdn.example.com"
+  default_ttl: 60
+  geoip_db_path: "/usr/share/GeoIP/GeoLite2-City.mmdb"
+  min_quality_score: 50.0
